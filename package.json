@@ -90,6 +90,7 @@
     }
   },
   "dependencies": {
-    "@deepseek-ai/schemastery": "~3.19.0"
+    "@deepseek-ai/schemastery": "~3.19.0",
+    "dsh-market-pro": "^1.19.0"
   }
 }
