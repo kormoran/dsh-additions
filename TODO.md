@@ -65,7 +65,7 @@ Backlog operativo per `dsh-additions`.
         `pnpm install` nel profilo, altrimenti `plugin_manager add/remove` si
         blocca di nuovo.
 
-- [ ] **CI** su `windows-latest`, `ubuntu-latest`, `macos-latest`; Node 20 e 22.
+- [x] **CI** su `windows-latest`, `ubuntu-latest`, `macos-latest` (workflow `.github/workflows/test.yml`, Node 22 e 24; il test script usa `--test-isolation`, disponibile da 22.8, mentre il pacchetto gira da Node 20).
 - [ ] Test ermetici (fixture, non sessioni reali dell'utente) + integrazione JSONL con root temporanea.
 - [ ] Test aggiuntivi: allegati/immagini, chat molto lunga (≥10k eventi), doppio spostamento, route non autorizzata (401/403), cambio lingua.
 - [ ] Installazione da tarball in un **profilo DSH pulito** e verifica della voce in GUI; test di upgrade e uninstall.
@@ -88,7 +88,7 @@ Backlog operativo per `dsh-additions`.
 - [x] Copia validata prima dell'archiviazione e cleanup sui fallimenti.
 - [x] Chat in esecuzione rifiutate con un comportamento documentato.
 - [x] Audit identità verde.
-- [ ] Test verdi su tre OS e Node 20/22.
+- [ ] Test verdi su tre OS e Node 22/24.
 - [x] Installazione da artefatto pubblicato in un profilo pulito.
 - [ ] README, CHANGELOG, compatibilità e tag allineati.
 

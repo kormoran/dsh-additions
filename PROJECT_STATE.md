@@ -56,6 +56,9 @@ smoke:     profilo pulito `pubtest` creato con `dsh plugin --profile pubtest add
            readPluginMeta risolve titolo/descrizione dalla copia npm
 profilo:   dsh-additions@0.10.0 da file:…/dist/dsh-additions-0.10.0.tgz
 pnpm:      profilo migrato a pnpm 12.23/store v11; lockfile v9 invariato
+ci:        .github/workflows/test.yml — ubuntu/windows/macos × Node 22/24,
+           comando `test:ci` (node --test tests), controllo di npm pack;
+           prima esecuzione da verificare dopo il push
 ```
 
 Confermato a video dall'utente il 27/11: la pagina del plugin mostra il pulsante
