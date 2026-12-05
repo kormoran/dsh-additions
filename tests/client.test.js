@@ -615,6 +615,72 @@ test('the first snapshot, unknown sessions and other interactions stay silent', 
   )
 })
 
+test('a finished subagent does not ring the turn-end cue', () => {
+  const { exports } = loadBundle()
+  const { mainSessionIds, soundEvents } = exports.__sounds
+
+  const sessions = {
+    ids: ['main', 'sub-origin'],
+    byId: {
+      main: { id: 'main', running: true },
+      'sub-origin': { id: 'sub-origin', origin: 'subagent', running: true },
+      'sub-parent': { id: 'sub-parent', parentId: 'main', running: true },
+    },
+  }
+
+  assert.deepEqual([...mainSessionIds(sessions)].sort(), ['main'])
+  assert.equal(mainSessionIds(undefined), undefined, 'no list means no filter')
+
+  const before = new Map([
+    ['main', { running: true }],
+    ['sub-origin', { running: true }],
+  ])
+  const after = new Map([
+    ['main', { running: false }],
+    ['sub-origin', { running: false }],
+  ])
+
+  assert.deepEqual(JSON.parse(JSON.stringify(soundEvents(before, after, sessions))), [
+    { sessionId: 'main', signal: 'ding' },
+  ])
+})
+
+test('a subagent row that leaks into ids is still recognised', () => {
+  const { exports } = loadBundle()
+  const sessions = {
+    ids: ['main', 'sub-parent'],
+    byId: {
+      main: { id: 'main' },
+      'sub-parent': { id: 'sub-parent', parentId: 'main' },
+    },
+  }
+  assert.deepEqual([...exports.__sounds.mainSessionIds(sessions)].sort(), ['main'])
+})
+
+test('an approval from a subagent still rings', () => {
+  const { exports } = loadBundle()
+  const { soundEvents } = exports.__sounds
+  const sessions = { ids: ['main'], byId: { main: {} } }
+  const before = new Map([['sub-origin', { running: true, pendingInteraction: undefined }]])
+  const after = new Map([['sub-origin', { running: true, pendingInteraction: { kind: 'approval' } }]])
+
+  assert.deepEqual(JSON.parse(JSON.stringify(soundEvents(before, after, sessions))), [
+    { sessionId: 'sub-origin', signal: 'approval' },
+  ])
+})
+
+test('without a session list every finished turn rings', () => {
+  const { exports } = loadBundle()
+  const { mainSessionIds, soundEvents } = exports.__sounds
+  assert.equal(mainSessionIds({}), undefined)
+  const before = new Map([['s1', { running: true }]])
+  const after = new Map([['s1', { running: false }]])
+  assert.deepEqual(JSON.parse(JSON.stringify(soundEvents(before, after, undefined))), [
+    { sessionId: 's1', signal: 'ding' },
+  ])
+})
+
+
 /**
  * @returns a stand-in Web Audio context recording decodes and starts.
  */

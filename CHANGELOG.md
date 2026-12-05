@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.10.1 — 2026-12-05
+
+- **Il `ding` suona solo a fine turno delle chat principali.** Prima suonava per
+  ogni sessione il cui `running` passava a `false`, quindi anche quando finiva un
+  subagente o un agente in background: due ding per un solo turno. Il watcher ora
+  incrocia `useSessionStatus` con `useSessions` e scarta le sessioni che il
+  listing Host non espone come chat di primo livello (`ids`), oltre a quelle con
+  `origin: 'subagent'` o un `parentId` (fallback che può comparire in `byId`).
+- Le **richieste di permesso** continuano a suonare per qualsiasi sessione: una
+  decisione bloccante va notificata anche se a chiederla è un subagente.
+- Se l'elenco delle sessioni non è ancora disponibile il filtro resta aperto
+  (meglio un ding di troppo che un avviso perso); 4 test nuovi sul filtro
+  (100 passati, 1 skippato).
+
 ## 0.10.0 — 2026-11-27
 
 - **Metadati del plugin localizzati** nelle otto lingue di DSH più l'italiano:

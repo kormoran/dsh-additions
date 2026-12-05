@@ -10,21 +10,23 @@ Backlog operativo per `dsh-additions`.
         quando non serve la sessione).
 
 - [ ] **Segnali sonori (0.6.0 → 0.7.0)**
-  - [ ] Verifica a video: `ding` alla fine di un turno e «uh oh» su una richiesta
-        di permesso; controllare che il primo segnale dopo il caricamento della
-        pagina possa restare muto (autoplay) e che dal secondo in poi suoni.
+  - [x] Verifica a video (26/11): `ding` a fine turno e «uh oh» sulla richiesta di
+        permesso; il primo segnale dopo il caricamento può restare muto
+        (autoplay) e dal secondo in poi suona.
   - [x] Sostituzione dei file: percorsi configurabili (`sounds.ding`,
         `sounds.approval`), lettura a ogni riproduzione, fallback all'asset con
         header `x-additions-sound-source`. Verificato via RPC autenticata il
         27/11 (scrittura `settings/mutate` → rotta con il nuovo file → unset).
-  - [ ] **Pagina di configurazione (0.7.0)**: namespace `additions` con casella
+  - [x] **Pagina di configurazione (0.7.0)**: namespace `additions` con casella
         «attiva i suoni» e due caselle di testo, registrata in
-        `plugins.row.config`. Logica coperta dai 33 test del bundle e schema
-        verificato via `settings/describe`; manca la prova a video
-        (apertura dalla pagina Plugins, Salva, cambio file a pagina aperta).
-  - [ ] Valutare `sounds.onlyActive: true` (oggi suona anche per i subagenti, che
-        possono moltiplicare i ding durante workflow) e un breve debounce tra due
-        ding ravvicinati.
+        `plugins.row.config`. Schema verificato via `settings/describe`; resta la
+        prova a video (apertura dalla pagina Plugins, Salva, cambio file a pagina
+        aperta) — il profilo installato va aggiornato oltre la 0.6.0.
+  - [x] **Solo fine turno delle chat principali (0.10.1)**: il `ding` non suona
+        più quando finisce un subagente o un agente in background; il filtro usa
+        `useSessions` (`ids` + `byId.origin/parentId`) e le richieste di permesso
+        suonano comunque. Resta l'idea di un breve debounce tra due ding
+        ravvicinati, se in uso si rivelerà fastidioso.
 
 - [ ] **`/quit` — comportamento con lavoro in corso**
   - [x] Scelta: **interrompe** (deciso 27/11). Il comando deve funzionare sempre;

@@ -1,6 +1,6 @@
 {
   "name": "dsh-additions",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "Move chats between workspaces, notification sounds, workspace statistics and handy commands for DeepSeek Harness.",
   "author": "Massimo Soricetti <massimo.soricetti@gmail.com>",
   "license": "MIT",

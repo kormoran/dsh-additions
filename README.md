@@ -174,8 +174,10 @@ Two caveats:
 - Browsers block audio until there's a user gesture: the AudioContext
 is created and resumed with the first click or keystroke, so the **first** cue after
 the page opens may remain silent;
-- The end-of-shift signal applies to **every** session (even those created by
-subagents): if you launch multiple jobs at once, you'll hear more dings.
+- The end-of-turn cue rings only for the chats the Host lists as top-level
+Sessions. A subagent — or any background agent — finishing is background work,
+not the turn you are waiting on, so it stays silent. An approval request still
+rings whoever raised it, because it blocks work.
 
 
 ## Languages

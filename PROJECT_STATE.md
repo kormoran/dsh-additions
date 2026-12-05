@@ -1,6 +1,6 @@
 # PROJECT_STATE — dsh-additions
 
-Memoria permanente del progetto. Aggiornato: **2026-11-27**, versione **0.10.0**.
+Memoria permanente del progetto. Aggiornato: **2026-12-05**, versione **0.10.1**.
 Pacchetto e repository GitHub si chiamano entrambi `dsh-additions` (il repository
 è stato rinominato il 26/11; la cartella locale resta
 `C:\Users\m.soricetti\Documents\GitHub\dsh-chatshifter`).
@@ -16,12 +16,19 @@ file, righe di codice e di documentazione) alimentano il pannello destro
 «Workspace», e i **segnali sonori** di fine turno e richiesta di autorizzazione
 hanno una **pagina di configurazione** nel plugin.
 
-## Stato: 0.10.0 — P0 chiuso e localizzazione completa (8 lingue DSH + italiano)
+## Stato: 0.10.1 — P0 chiuso, localizzazione completa, ding filtrato
+
+`dsh-additions` v0.10.1 aggiunge una correzione ai segnali sonori: il `ding`
+suona **solo** a fine turno delle chat di primo livello; subagenti e agenti in
+background restano muti (prima ogni sessione che passava a `running: false`
+faceva un ding, quindi un turno con sottolavoro ne produceva due). Il filtro
+incrocia `useSessionStatus` con `useSessions` (`ids` + `byId.origin/parentId`);
+le richieste di permesso suonano comunque, perché bloccano il lavoro.
 
 `dsh-additions` v0.10.0 è **pubblicato su npm** (`dsh-additions@0.10.0`,
 `latest`), installabile con `dsh plugin --profile <name> add dsh-additions`; il
-profilo `web` usa ancora il tarball locale (`file:…/dist/dsh-additions-0.10.0.tgz`)
-per lo sviluppo. Il pacchetto dichiara il namespace `additions`, la pagina in
+profilo `web` usa ancora il tarball locale (`file:…/dist/…`) per lo sviluppo. Il
+pacchetto dichiara il namespace `additions`, la pagina in
 `plugins.row.config`, `engines.dsh`, `dsh.manifestVersion: 1` e i metadati
 localizzati in `locale/`; il repository GitHub è pubblico con i topic
 `dsh-plugin`, `dsh`, `dsh-bundle`, `dsh-plugins`, `i18n`, `workspace`.
