@@ -386,6 +386,101 @@ test('moving a cold chat reads its log through Session data without write owners
   }
 })
 
+test('a Cordis-like context refuses an uninjected service without breaking the move', async () => {
+  const parts = await harness({ live: { events: [event(0), event(1)] } })
+  try {
+    // Cordis throws on a direct read of a service the plugin does not inject;
+    // the optional persistence lookup must go through ctx.get instead.
+    const cordisLike = {
+      sessions: parts.ctx.sessions,
+      sessionData: parts.ctx.sessionData,
+      workspaceRegistry: parts.ctx.workspaceRegistry,
+      logger: { warn() {} },
+      get: (name) => (name === 'sessionPersistence' ? parts.persistence : undefined),
+    }
+    Object.defineProperty(cordisLike, 'sessionPersistence', {
+      get() {
+        throw new Error('cannot get property "sessionPersistence" without inject')
+      },
+    })
+
+    const result = await performMove(cordisLike, {}, {
+      sessionId: 'session-live',
+      workspaceId: parts.targetWorkspace.id,
+    })
+    assert.match(result.sessionId, /^session-/u)
+    assert.ok(await parts.persistence.stat(result.sessionId), 'the clone was written')
+  } finally {
+    await parts.cleanup()
+  }
+})
+
+test('the move checkpoints the clone so its title reaches the list', async () => {
+  const parts = await harness({ live: { events: [event(0), event(1)] } })
+  try {
+    const wrote = []
+    const ctx = {
+      sessions: {
+        ...parts.ctx.sessions,
+        prepare: (data, options) => ({ id: data.header.id, mode: options.mode, data }),
+      },
+      sessionData: parts.ctx.sessionData,
+      workspaceRegistry: parts.ctx.workspaceRegistry,
+      logger: { warn() {} },
+      get: (name) =>
+        name === 'sessionProjectionCache'
+          ? {
+              write: async (session) => {
+                wrote.push(session)
+              },
+            }
+          : undefined,
+    }
+
+    const result = await performMove(ctx, {}, {
+      sessionId: 'session-live',
+      workspaceId: parts.targetWorkspace.id,
+    })
+    assert.equal(wrote.length, 1, 'the clone checkpoint was written')
+    assert.equal(wrote[0].id, result.sessionId)
+    assert.equal(wrote[0].mode, 'create')
+  } finally {
+    await parts.cleanup()
+  }
+})
+
+test('a failing checkpoint write does not fail the move', async () => {
+  const parts = await harness({ live: { events: [event(0), event(1)] } })
+  try {
+    const ctx = {
+      sessions: {
+        ...parts.ctx.sessions,
+        prepare: (data, options) => ({ id: data.header.id, mode: options.mode, data }),
+      },
+      sessionData: parts.ctx.sessionData,
+      workspaceRegistry: parts.ctx.workspaceRegistry,
+      logger: { warn() {} },
+      get: (name) =>
+        name === 'sessionProjectionCache'
+          ? {
+              write: async () => {
+                throw new Error('cache unavailable')
+              },
+            }
+          : undefined,
+    }
+
+    const result = await performMove(ctx, {}, {
+      sessionId: 'session-live',
+      workspaceId: parts.targetWorkspace.id,
+    })
+    assert.match(result.sessionId, /^session-/u)
+    assert.ok(await parts.persistence.stat(result.sessionId))
+  } finally {
+    await parts.cleanup()
+  }
+})
+
 test('an unregistered target directory is adopted as a new workspace', async () => {
   const parts = await harness({ live: { events: [event(0)] } })
   try {

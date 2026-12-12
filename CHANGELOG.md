@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.11.2 — 2026-12-13
+
+- **La chat spostata conserva il titolo.** In 0.3.0 la lista delle Session non
+  legge più il titolo dal log: lo prende dalla **cache persistita delle
+  proiezioni** (`sessionProjectionCache`), e una Session scritta ma mai viva —
+  come il nostro clone — non ha righe finché qualcosa non le scrive. Il titolo
+  era nel log (`session/title`) ma invisibile in sidebar.
+- Dopo la scrittura del clone il motore prepara la Session con
+  `ctx.sessions.prepare(data, { mode: 'create' })` (non entrata nello store,
+  quindi nessuna comparsa a video) e chiede `sessionProjectionCache.write(session)`:
+  è lo stesso punto di scrittura che la cache esegue alla creazione di una
+  sessione viva. La cache si legge con `ctx.get`, come la persistenza.
+- La scrittura del checkpoint è **best-effort**: se la cache manca o fallisce, lo
+  spostamento riesce comunque (si perde solo il titolo, e il log resta completo).
+  Due test nuovi: checkpoint scritto con l'id del clone, e cache che lancia senza
+  far fallire lo spostamento. 103 passati, 1 skippato.
+
+## 0.11.1 — 2026-12-13
+
+- **Corretto lo spostamento che falliva con «errore interno»**: dopo la migrazione
+  alla 0.3.0 il plugin risolveva la persistenza opzionale leggendo direttamente
+  `ctx.sessionPersistence`; su un contesto Cordis una proprietà di servizio non
+  iniettata **lancia** (`cannot get property "sessionPersistence" without
+  inject`) invece di dare `undefined`, quindi ogni spostamento moriva prima della
+  scrittura. Ora la lettura passa da `ctx.get('sessionPersistence')` (con
+  fallback alla proprietà solo per i contesti senza registry, come i doppi di
+  test).
+- Test di regressione con un contesto Cordis-like: il getter di
+  `sessionPersistence` lancia come nell'app e lo spostamento deve comunque
+  riuscire. 101 passati, 1 skippato.
+
 ## 0.11.0 — 2026-12-12
 
 Compatibilità con **DSH 0.3.0** (0.3.0-rc.1), che ha spezzato la sessione in

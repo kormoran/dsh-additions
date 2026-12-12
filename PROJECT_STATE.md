@@ -15,7 +15,23 @@ file, righe di codice e di documentazione) alimentano il pannello destro
 «Workspace», e i **segnali sonori** di fine turno e richiesta di autorizzazione
 hanno una **pagina di configurazione** nel plugin.
 
-## Stato: 0.11.0 — compatibile con DSH 0.3.0
+## Stato: 0.11.2 — compatibile con DSH 0.3.0
+
+La 0.11.2 recupera il **titolo** della chat spostata: la lista in 0.3.0 serve il
+titolo dalla cache delle proiezioni, non dal log, e il clone (mai vivo) non aveva
+righe. Dopo il flush il motore fa `ctx.sessions.prepare(data, { mode: 'create' })`
+e `ctx.sessionProjectionCache.write(session)`, best-effort: se la cache manca lo
+spostamento riesce e il log resta completo. Lettura della cache via `ctx.get`.
+
+La 0.11.1 corregge un difetto trovato al primo uso reale dopo la migrazione: lo
+spostamento rispondeva `internal` con `details.reason =
+'cannot get property "sessionPersistence" without inject'`. La persistenza
+opzionale veniva letta come proprietà, ma su un contesto Cordis un servizio non
+iniettato lancia invece di essere `undefined`; ora si passa da
+`ctx.get('sessionPersistence')`, con fallback alla proprietà solo per i contesti
+semplici dei test. Riprodotto e coperto da un test Cordis-like; la diagnosi è
+stata possibile con `scripts/probe-move.mjs` (143 log reali, cold + live) e
+`scripts/probe-one.mjs` (lettura/preflight di una sessione specifica).
 
 DSH è stato aggiornato a **0.3.0-rc.1** (Node 24.22.3+ / 26.13.1+), che ha
 spezzato il layer sessione: `ctx.sessions` arriva da
