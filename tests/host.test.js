@@ -88,6 +88,80 @@ class MemoryPersistence {
 }
 
 /**
+ * In-memory stand-in for the `sessionData` service of DSH 0.3.0: creation takes
+ * the caller's metadata and seed, opening returns a read-only view of the log.
+ * It writes through the same {@link MemoryPersistence} records the tests
+ * inspect, so a clone is visible from both seams.
+ */
+class MemorySessionData {
+  /** @param persistence - the backing store the data writes through. */
+  constructor(persistence) {
+    this.persistence = persistence
+  }
+
+  /**
+   * @param target - a Session id, or a complete header.
+   * @param metaOrOptions - header metadata for the id form, options for the header form.
+   * @param maybeOptions - seed and inherited cut for the id form.
+   * @returns the writable data.
+   */
+  async create(target, metaOrOptions, maybeOptions) {
+    const byId = typeof target === 'string'
+    const header = byId
+      ? { version: 4, id: target, createdAt: Date.now(), isSeeded: false, ...(metaOrOptions ?? {}) }
+      : structuredClone(target)
+    const options = (byId ? maybeOptions : metaOrOptions) ?? {}
+    if (this.persistence.sessions.has(header.id)) {
+      throw Object.assign(new Error(`session ${header.id} already exists`), {
+        name: 'SessionAlreadyExistsError',
+        sessionId: header.id,
+      })
+    }
+    const record = {
+      header,
+      events: structuredClone(options.seed ?? []),
+      flushed: false,
+      inheritedEventCount: Number(options.inheritedEventCount ?? 0),
+    }
+    this.persistence.sessions.set(header.id, record)
+    return {
+      header: record.header,
+      inheritedEventCount: record.inheritedEventCount,
+      append: async (batch) => {
+        record.events.push(...structuredClone(batch))
+      },
+      flush: async () => {
+        record.flushed = true
+      },
+      close: async () => {},
+    }
+  }
+
+  /**
+   * @param id - stored Session identity.
+   * @param options - `{ mode }` access options.
+   * @returns the read-only data view.
+   */
+  async open(id, options) {
+    const record = this.persistence.sessions.get(id)
+    if (record === undefined) {
+      throw Object.assign(new Error(`session ${id} not found`), {
+        name: 'SessionPersistenceNotFoundError',
+        sessionId: id,
+      })
+    }
+    return {
+      header: record.header,
+      inheritedEventCount: record.inheritedEventCount,
+      seq: record.events.length,
+      mode: options?.mode,
+      readEvents: async () => structuredClone(record.events),
+      snapshotEvents: () => record.events,
+    }
+  }
+}
+
+/**
  * Registry stand-in over real directories: symbols resolve through `realpath`
  * like the shipped registry, and attaching records the accounted id.
  */
@@ -156,6 +230,7 @@ async function harness(options = {}) {
   await mkdir(targetDir, { recursive: true })
 
   const persistence = new MemoryPersistence()
+  const sessionData = new MemorySessionData(persistence)
   const registry = new FakeRegistry()
   const live = new Map()
 
@@ -164,6 +239,7 @@ async function harness(options = {}) {
       get: (id) => live.get(id),
       list: () => [...live.values()],
     },
+    sessionData,
     sessionPersistence: persistence,
     workspaceRegistry: registry,
     logger: { warn() {} },
@@ -215,6 +291,7 @@ async function harness(options = {}) {
   return {
     ctx,
     persistence,
+    sessionData,
     registry,
     live,
     root,
@@ -282,14 +359,14 @@ test('a fork-derived chat stays seeded so its copied end-seed marker remains val
   }
 })
 
-test('moving a cold chat reads its log through persistence without write ownership', async () => {
+test('moving a cold chat reads its log through Session data without write ownership', async () => {
   const parts = await harness({ stored: { events: [event(0), event(1)] } })
   try {
     const opened = []
-    const originalOpen = parts.persistence.open.bind(parts.persistence)
-    parts.persistence.open = async (id, access) => {
-      opened.push({ id, access })
-      return originalOpen(id, access)
+    const originalOpen = parts.sessionData.open.bind(parts.sessionData)
+    parts.sessionData.open = async (id, options) => {
+      opened.push({ id, mode: options?.mode })
+      return originalOpen(id, options)
     }
 
     const result = await performMove(parts.ctx, { archiveSource: false }, {
@@ -298,7 +375,7 @@ test('moving a cold chat reads its log through persistence without write ownersh
     })
 
     assert.equal(opened[0].id, 'session-cold')
-    assert.equal(opened[0].access, 'read')
+    assert.equal(opened[0].mode, 'read')
     assert.ok(opened.length >= 2, 'the clone is re-opened for validation')
     assert.equal(result.source.live, false)
     assert.equal(result.events, 2)
@@ -658,17 +735,14 @@ test('a chat with running work is refused before anything is written', async () 
 test('a clone that fails validation is neither attached nor archived', async () => {
   const parts = await harness({ live: { events: [event(0), event(1)] } })
   try {
-    const originalOpen = parts.persistence.open.bind(parts.persistence)
-    parts.persistence.open = async (id, access) => {
-      const handle = await originalOpen(id, access)
-      if (access !== 'read' || id === 'session-live') return handle
-      const read = handle.read.bind(handle)
+    const originalOpen = parts.sessionData.open.bind(parts.sessionData)
+    parts.sessionData.open = async (id, options) => {
+      const data = await originalOpen(id, options)
+      if (options?.mode !== 'read' || id === 'session-live') return data
+      const readEvents = data.readEvents.bind(data)
       return {
-        ...handle,
-        read: async (offset = 0) => {
-          const result = await read(offset)
-          return { ...result, events: result.events.slice(0, -1) }
-        },
+        ...data,
+        readEvents: async () => (await readEvents()).slice(0, -1),
       }
     }
 

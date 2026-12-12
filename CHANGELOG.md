@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.11.0 — 2026-12-12
+
+Compatibilità con **DSH 0.3.0** (0.3.0-rc.1), che ha spezzato la sessione in
+store e dati e ha alzato i requisiti del runtime.
+
+- **Lo spostamento legge e scrive i log attraverso `ctx.sessionData`**, non più
+  `ctx.sessionPersistence`. La sorgente fredda si apre con
+  `open(id, { mode: 'read' })` e `readEvents()`; il clone nasce da
+  `create(id, meta, { seed, inheritedEventCount })` + `flush()` + `close()`,
+  quindi con l'header canonico costruito dal servizio (versione di formato
+  corrente) e con il taglio di fork e il preset agente che viaggiano come prima.
+  La validazione riapre la copia in sola lettura con lo stesso servizio.
+- `ctx.sessions` arriva ora da `@deepseek-ai/dsh-session-store`; l'iniezione
+  host chiede `sessions` e `sessionData`, e la persistenza resta un ripiego
+  opzionale solo per la posizione dell'artefatto e per lo stato di formato
+  (serve al cleanup best-effort), così un profilo senza backend continua a
+  caricare il plugin.
+- **Requisiti**: `engines.dsh` è `^0.3.0-rc.1` e `engines.node` è
+  `^24.22.3 || >=26.13.1` (Node 24.22.3 o 26.13.1 minimi, come richiede DSH).
+- Il client (slot, React 19 dal module table, `useTheme`/`usePresentation` come
+  prop standard, widget di configurazione) non richiede modifiche: le superfici
+  usate (`ctx.slots`, `ctx.locale`, `useSessions`, `useSessionStatus`,
+  `@deepseek-ai/dsh-client-store`, `@deepseek-ai/dsh-client-ui-primitives` dal
+  root) restano valide; i componenti ignorano le prop standard che non usano.
+- Test: il doppio in memoria è ora un `sessionData` (create con seed e cut, open
+  in lettura); 100 passati, 1 skippato.
+
 ## 0.10.1 — 2026-12-05
 
 - **Il `ding` suona solo a fine turno delle chat principali.** Prima suonava per

@@ -1,6 +1,6 @@
 {
   "name": "dsh-additions",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "description": "Move chats between workspaces, notification sounds, workspace statistics and handy commands for DeepSeek Harness.",
   "author": "Massimo Soricetti <massimo.soricetti@gmail.com>",
   "license": "MIT",
@@ -67,8 +67,8 @@
     "access": "public"
   },
   "engines": {
-    "node": ">=20",
-    "dsh": ">=0.2.2-rc.1 <0.3.0-0"
+    "node": "^24.22.3 || >=26.13.1",
+    "dsh": "^0.3.0-rc.1"
   },
   "scripts": {
     "test": "node --test --test-isolation=none \"tests/*.test.js\"",

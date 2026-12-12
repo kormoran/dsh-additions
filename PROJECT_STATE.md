@@ -1,9 +1,8 @@
 # PROJECT_STATE — dsh-additions
 
-Memoria permanente del progetto. Aggiornato: **2026-12-05**, versione **0.10.1**.
+Memoria permanente del progetto. Aggiornato: **2026-12-12**, versione **0.11.0**.
 Pacchetto e repository GitHub si chiamano entrambi `dsh-additions` (il repository
-è stato rinominato il 26/11; la cartella locale resta
-`C:\Users\m.soricetti\Documents\GitHub\dsh-chatshifter`).
+è stato rinominato il 26/11; la cartella locale resta `I:\src\dsh-chatshifter`).
 Il backlog per la 1.0.0 è in [TODO.md](TODO.md).
 
 ## Obiettivo
@@ -16,7 +15,40 @@ file, righe di codice e di documentazione) alimentano il pannello destro
 «Workspace», e i **segnali sonori** di fine turno e richiesta di autorizzazione
 hanno una **pagina di configurazione** nel plugin.
 
-## Stato: 0.10.1 — P0 chiuso, localizzazione completa, ding filtrato
+## Stato: 0.11.0 — compatibile con DSH 0.3.0
+
+DSH è stato aggiornato a **0.3.0-rc.1** (Node 24.22.3+ / 26.13.1+), che ha
+spezzato il layer sessione: `ctx.sessions` arriva da
+`@deepseek-ai/dsh-session-store` e i log si creano/aprono attraverso il nuovo
+`ctx.sessionData` (`@deepseek-ai/dsh-session-data`, provider
+`dsh-session-data-persisted`). La 0.11.0 migra il motore di spostamento:
+
+- lettura a freddo: `ctx.sessionData.open(id, { mode: 'read' })` + `readEvents()`;
+- clone: `ctx.sessionData.create(id, meta, { seed, inheritedEventCount })`,
+  `flush()`, `close()` — l'header canonico lo costruisce il servizio, quindi il
+  clone è nella versione di formato corrente; taglio di fork e `agentPreset`
+  viaggiano come prima;
+- validazione: riapre la copia con lo stesso servizio in sola lettura;
+- la persistenza (`ctx.sessionPersistence`) resta solo come ripiego opzionale
+  per la posizione dell'artefatto e lo stato di formato nel cleanup best-effort,
+  così un profilo senza backend non blocca il caricamento.
+
+Requisiti dichiarati: `engines.dsh` = `^0.3.0-rc.1`, `engines.node` =
+`^24.22.3 || >=26.13.1`. Il profilo `web` **non conteneva più** `dsh-additions`
+(dipendenza e bundle erano spariti: il plugin era stato rimosso o rifiutato
+prima dell'aggiornamento); il 12/12 è stato reinstallato da
+`dist/dsh-additions-0.11.0.tgz` e la riga `additions` compone senza avvisi.
+
+Il client non ha richiesto modifiche: React 19 arriva dal module table, le nuove
+prop standard (`useTheme`, `usePresentation`) sono ignorate dai componenti che
+non le usano, e lo slot `plugins.row.config` (pagina Suoni) esiste ancora in
+0.3.0. Verificato sui tipi installati che `SessionListState` (`ids`/`byId`) e
+`useSessionStatus` non sono cambiati, quindi il filtro del ding resta valido.
+
+Non verificato a runtime: il processo in esecuzione è partito prima
+dell'installazione, quindi serve un riavvio di `dsh web` per caricare la 0.11.0.
+
+## Stato storico: 0.10.1 — P0 chiuso, localizzazione completa, ding filtrato
 
 `dsh-additions` v0.10.1 aggiunge una correzione ai segnali sonori: il `ding`
 suona **solo** a fine turno delle chat di primo livello; subagenti e agenti in

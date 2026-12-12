@@ -9,6 +9,16 @@ Backlog operativo per `dsh-additions`.
   - [ ] `/quit` ancora non provato a video (interrompe il server, va fatto
         quando non serve la sessione).
 
+  - [x] **DSH 0.3.0 (0.11.0)**: migrazione a `ctx.sessionData`
+        (`open`/`create` con seed e cut, `readEvents`, `flush`/`close`),
+        `ctx.sessions` dal nuovo store, `engines.dsh ^0.3.0-rc.1` e
+        `engines.node ^24.22.3 || >=26.13.1`; reinstallato nel profilo.
+  - [ ] Verifica a runtime dopo il riavvio: spostamento a freddo e a caldo,
+        pannello statistiche, card Suoni, `/quit` e `/rename`.
+  - [ ] Le tre skin `@smalltailqwq` del profilo sono plugin **client di terzi**
+        compilati contro React 18: sotto React 19 non renderizzano. Non sono
+        nostro codice; vanno rimosse, oppure aggiornate dagli autori.
+
 - [ ] **Segnali sonori (0.6.0 → 0.7.0)**
   - [x] Verifica a video (26/11): `ding` a fine turno e «uh oh» sulla richiesta di
         permesso; il primo segnale dopo il caricamento può restare muto
