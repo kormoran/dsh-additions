@@ -219,10 +219,16 @@ with the pack that owns it.
 Requirements: DSH 0.3.x with a web profile and Node.js ≥ 24.22.3 (or ≥ 26.13.1). For Italian, you need a language
 pack that registers `it` (`dsh-locale-it`).
 
-From package (tarball or npm):
+From npm:
 
 ```powershell
-dsh plugin --profile web add C:\path\dsh-additions-0.11.0.tgz
+dsh plugin --profile web add dsh-additions
+```
+
+From a local tarball (development builds):
+
+```powershell
+dsh plugin --profile web add C:\path\dsh-additions-0.11.3.tgz
 ```
 
 From GitHub repository, if the repository is accessible:

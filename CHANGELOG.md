@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.3 — 2026-12-15
+
+- **Rimossa la dipendenza `dsh-market-pro`**: era dichiarata in `dependencies`
+  ma nessun file del plugin la importa o la referenzia nel patch; veniva
+  installata in ogni profilo senza motivo. Resta la sola
+  `@deepseek-ai/schemastery`.
+- **README**: la sezione Installation ora usa il comando npm
+  (`dsh plugin --profile web add dsh-additions`) e, per le build locali, il
+  tarball `0.11.3`.
+
 ## 0.11.2 — 2026-12-13
 
 - **La chat spostata conserva il titolo.** In 0.3.0 la lista delle Session non
