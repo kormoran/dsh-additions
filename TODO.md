@@ -18,6 +18,23 @@ Backlog operativo per `dsh-additions`.
   - [ ] Le tre skin `@smalltailqwq` del profilo sono plugin **client di terzi**
         compilati contro React 18: sotto React 19 non renderizzano. Non sono
         nostro codice; vanno rimosse, oppure aggiornate dagli autori.
+  - [x] **DSH 0.4.0-rc.1 (0.12.0)**: Workspace senza `path`
+        (`environments.mainDirectory(defaultEnvironmentId)`), appartenenza per
+        `sessionIds`, riancoraggio di `environment/change` alla destinazione,
+        statistiche via environment, `engines.dsh ^0.4.0-rc.1`; controllate le
+        guide alpha.2/alpha.3; marcatore `session/end-seed {}` incluso nella
+        validazione del clone.
+  - [x] Verifica end-to-end su server DSH 0.4.0-rc.1 isolato (porta 3199):
+        `info` 200 v0.12.0, `preflight` movable, `move` 200 validated+archived;
+        clone con environment della destinazione e checkpoint del titolo.
+  - [ ] Pubblicare la 0.12.0 su npm (`prepublishOnly` → test), tag GitHub e
+        reinstallare il profilo reale con il tarball definitivo (da fare ora che
+        0.4.0 è fuori dall'alpha).
+  - [ ] Dopo il riavvio del DSH reale con la 0.12.0: provare in GUI spostamento
+        con titolo, environment multi-cartella, pannello Workspace, card Suoni,
+        `/rename`, `/quit` (rimandato).
+  - [ ] Facoltativo: le statistiche misurano la sola directory principale di un
+        environment; valutare la somma di tutte le directory.
 
 - [ ] **Segnali sonori (0.6.0 → 0.7.0)**
   - [x] Verifica a video (26/11): `ding` a fine turno e «uh oh» sulla richiesta di

@@ -40,7 +40,7 @@ const { Context } = await importPackage('cordis/lib/index.js')
 const { default: SessionStore } = await importPackage('dsh-session-store/lib/index.js')
 const jsonlPlugin = await importPackage('dsh-session-persistence-jsonl/lib/index.js')
 const { default: PersistedSessionData } = await importPackage('dsh-session-data-persisted/lib/index.js')
-const { performMove, reidentifyDeliveryMarkers } = await import('../lib/move.js')
+const { performMove, rehomeEnvironment, reidentifyDeliveryMarkers } = await import('../lib/move.js')
 
 const realRoot = join(homedir(), '.dsh', 'sessions')
 if (!existsSync(realRoot)) {
@@ -93,19 +93,22 @@ try {
   const archived = []
   const workspace = {
     id: 'ws-target',
-    path: targetDir,
+    defaultEnvironmentId: 'env-target',
     title: 'target',
     sessionIds: attached,
     async attachSession(id) {
       attached.push(String(id))
     },
-    async status() {
-      return 'ok'
-    },
   }
   const registry = {
     get: (id) => (id === 'ws-target' ? workspace : undefined),
     list: () => [workspace],
+    environments: {
+      mainDirectory: (id) => {
+        if (id !== 'env-target') throw new Error(`unknown environment ${id}`)
+        return targetDir
+      },
+    },
     async resolveByPath(path) {
       if (path !== targetDir) throw new Error('ENOENT')
       return workspace
@@ -167,6 +170,37 @@ try {
     }
   }
   console.log(`\n[raw] tested marked=${testedMarked} seeded=${testedSeeded} openTurn=${testedOpenTurn}`)
+
+  // 1b. a log naming a saved environment is accepted and the effective record is re-homed
+  {
+    const source = await reader.sessionData.open(current[0].header.id, { mode: 'read' })
+    const sourceEvents = await source.readEvents()
+    const oldEnvironment = [
+      ...sourceEvents,
+      { type: 'environment/change', seq: sourceEvents.length, time: Date.now(), data: { id: 'env-old' } },
+    ]
+    const envCloneId = `session-env-${Date.now().toString(36)}`
+    const envSeed = rehomeEnvironment(
+      reidentifyDeliveryMarkers(oldEnvironment, envCloneId, 0),
+      workspace.defaultEnvironmentId,
+    )
+    try {
+      const envData = await writer.sessionData.create(envCloneId, { cwd: targetDir, isSeeded: false }, { seed: envSeed })
+      try {
+        await envData.flush()
+      } finally {
+        await envData.close()
+      }
+      const envCopy = await writer.sessionData.open(envCloneId, { mode: 'read' })
+      const envEvents = await envCopy.readEvents()
+      const lastEnv = [...envEvents].reverse().find((e) => e.type === 'environment/change')
+      console.log(
+        `[env] old=env-old -> clone=${lastEnv?.data?.id} target=${workspace.defaultEnvironmentId}: ${lastEnv?.data?.id === workspace.defaultEnvironmentId ? 'OK' : 'MISMATCH'}`,
+      )
+    } catch (error) {
+      report('[env] CLONE FAILED', error)
+    }
+  }
 
   // 2. cold move through the production engine
   const sourceId = current[0]?.header.id

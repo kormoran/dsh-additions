@@ -7,7 +7,7 @@ hence the name `dsh-additions` because it's the place to add what you need—a
 command, a panel, an action—without opening a new plugin each time.
 For this reason, I left the numbering 0.x.0 instead of publishing it as "1.0.0": since
 it's a collection of functions, there will probably never be a "complete" version of
-this plugin. This is even more true because dsh itself is still in preview (0.3.0) at the moment, so everything is still in progress.
+this plugin. This is even more true because dsh itself is still in preview (0.4.0) at the moment, so everything is still in progress.
 
 ## Workspace Statistics
 
@@ -216,13 +216,13 @@ with the pack that owns it.
 
 ## Installation
 
-Requirements: DSH 0.3.x with a web profile and Node.js ≥ 24.22.3 (or ≥ 26.13.1). For Italian, you need a language
+Requirements: DSH 0.4.x (from 0.4.0-rc.1) with a web profile and Node.js ≥ 24.22.3 (or ≥ 26.13.1). For Italian, you need a language
 pack that registers `it` (`dsh-locale-it`).
 
 From package (tarball or npm):
 
 ```powershell
-dsh plugin --profile web add C:\path\dsh-additions-0.11.0.tgz
+dsh plugin --profile web add C:\path\dsh-additions-0.12.0.tgz
 ```
 
 From GitHub repository, if the repository is accessible:
@@ -323,5 +323,9 @@ alive when moved, so you can't ask the service to
 generate it: use `/rename <title>` on the copy (or on the source before
 moving it).
 - **When archiving the open chat**, the client does not clear the selection as does
-native archiving: the view remains until you navigate elsewhere. There is no
-public API to close the current view.
+  native archiving: the view remains until you navigate elsewhere. There is no
+  public API to close the current view.
+- **Workspace con più cartelle**: in DSH 0.4 un environment può elencare più
+  directory. Lo spostamento porta la chat nella directory principale del
+  Workspace di destinazione e la fa seguire il suo environment; il pannello
+  «Workspace» misura però solo la directory principale, non le altre.

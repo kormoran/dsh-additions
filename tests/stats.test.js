@@ -153,7 +153,15 @@ test('the target resolver names a workspace or a canonical path', async () => {
     const deps = {
       workspaceRegistry: {
         get: (workspaceId) =>
-          workspaceId === 'ws-fixture' ? { path: tree.root, title: 'Fixture' } : undefined,
+          workspaceId === 'ws-fixture'
+            ? { id: 'ws-fixture', defaultEnvironmentId: 'env-fixture', title: 'Fixture' }
+            : undefined,
+        environments: {
+          mainDirectory: (environmentId) => {
+            if (environmentId !== 'env-fixture') throw new Error('unknown environment')
+            return tree.root
+          },
+        },
       },
       realpath: (path) => Promise.resolve(path),
     }
@@ -185,7 +193,16 @@ test('the route answers JSON, caches the scan, and maps refusals', async () => {
       inject: (names, factory) => (names.every((name) => ctx[name] !== undefined) ? factory(ctx) : undefined),
       commands: { register: () => () => {} },
       workspaceRegistry: {
-        get: (workspaceId) => (workspaceId === 'ws-fixture' ? { path: tree.root, title: 'Fixture' } : undefined),
+        get: (workspaceId) =>
+          workspaceId === 'ws-fixture'
+            ? { id: 'ws-fixture', defaultEnvironmentId: 'env-fixture', title: 'Fixture' }
+            : undefined,
+        environments: {
+          mainDirectory: (environmentId) => {
+            if (environmentId !== 'env-fixture') throw new Error('unknown environment')
+            return tree.root
+          },
+        },
       },
       connection: {
         fetch: {

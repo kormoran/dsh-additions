@@ -17,6 +17,7 @@ import {
   pathsEqual,
   performMove,
   preflightMove,
+  rehomeEnvironment,
   reidentifyDeliveryMarkers,
 } from '../lib/index.js'
 import { cleanupClone } from '../lib/move.js'
@@ -130,6 +131,8 @@ class MemorySessionData {
       append: async (batch) => {
         record.events.push(...structuredClone(batch))
       },
+      readEvents: async () => structuredClone(record.events),
+      snapshotEvents: () => record.events,
       flush: async () => {
         record.flushed = true
       },
@@ -168,8 +171,25 @@ class MemorySessionData {
 class FakeRegistry {
   constructor() {
     this.records = new Map()
+    this.environmentDirs = new Map()
     this.archived = []
     this.archiveError = undefined
+    this.environments = {
+      get: (id) => {
+        const path = this.environmentDirs.get(id)
+        return path === undefined ? undefined : { id, resources: [{ kind: 'dir', path }], createdAt: '', updatedAt: '' }
+      },
+      require: (id) => {
+        const environment = this.environments.get(id)
+        if (environment === undefined) throw new Error(`unknown environment ${id}`)
+        return environment
+      },
+      mainDirectory: (id) => this.environments.require(id).resources[0].path,
+      setResources: async () => {
+        throw new Error('not implemented in the fake')
+      },
+      unavailable: async () => [],
+    }
   }
 
   get(id) {
@@ -189,18 +209,37 @@ class FakeRegistry {
   async create(path) {
     const canonical = await realpath(path)
     if (this.records.has(canonical)) return this.records.get(canonical)
+    const environmentId = `env-${this.environmentDirs.size + 1}`
     const workspace = {
       id: `ws-${this.records.size + 1}`,
-      path: canonical,
+      defaultEnvironmentId: environmentId,
       title: canonical.split(/[\\/]/u).pop() || canonical,
       sessionIds: [],
       attachSession: async (sessionId) => {
+        const id = String(sessionId)
+        if (workspace.sessionIds.some((owned) => String(owned) === id)) return
+        for (const other of this.records.values()) {
+          if (other !== workspace && other.sessionIds.some((owned) => String(owned) === id)) {
+            throw new Error(`session ${id} is already owned by workspace "${other.id}"`)
+          }
+        }
         workspace.sessionIds.push(sessionId)
       },
-      status: async () => 'ok',
     }
+    this.environmentDirs.set(environmentId, canonical)
     this.records.set(canonical, workspace)
     return workspace
+  }
+
+  async findByMainDirectory(path) {
+    const workspace = this.records.get(await realpath(path))
+    return workspace === undefined ? [] : [workspace]
+  }
+
+  resolveBySession(sessionId) {
+    return [...this.records.values()].find((workspace) =>
+      workspace.sessionIds.some((owned) => String(owned) === String(sessionId)),
+    )
   }
 
   async archiveSession(sessionId, options) {
@@ -267,6 +306,7 @@ async function harness(options = {}) {
       inheritedEventCount: options.live.inheritedEventCount ?? 0,
       snapshotEvents: () => events,
     })
+    sourceWorkspace.sessionIds.push(fullHeader.id)
   }
 
   if (options.stored) {
@@ -286,6 +326,7 @@ async function harness(options = {}) {
       inheritedEventCount: options.stored.inheritedEventCount ?? 0,
     }
     persistence.sessions.set(fullHeader.id, record)
+    sourceWorkspace.sessionIds.push(fullHeader.id)
   }
 
   return {
@@ -314,14 +355,14 @@ test('moving a live chat writes a new persisted log under the target workspace',
     })
 
     assert.match(result.sessionId, /^session-[0-9a-f-]{36}$/u)
-    assert.equal(result.workspacePath, parts.targetWorkspace.path)
+    assert.equal(result.workspacePath, await realpath(parts.targetDir))
     assert.equal(result.events, 3)
     assert.equal(result.archived, true)
     assert.equal(result.validated, true)
 
     const stored = await parts.persistence.stat(result.sessionId)
     assert.ok(stored, 'the clone is visible through persistence')
-    assert.equal(stored.header.cwd, parts.targetWorkspace.path)
+    assert.equal(stored.header.cwd, await realpath(parts.targetDir))
     assert.equal(stored.header.isSeeded, false)
     assert.equal(stored.header.agentPreset, 'standard')
     assert.deepEqual(
@@ -422,7 +463,17 @@ test('the move checkpoints the clone so its title reaches the list', async () =>
     const ctx = {
       sessions: {
         ...parts.ctx.sessions,
-        prepare: (data, options) => ({ id: data.header.id, mode: options.mode, data }),
+        prepare: (data, options) => {
+          // DSH 0.4.0-rc.1 appends a seed-boundary marker to a non-empty seed.
+          const record = parts.persistence.sessions.get(data.header.id)
+          record.events.push({
+            type: 'session/end-seed',
+            seq: record.events.length,
+            time: 1_700_000_000_999,
+            data: {},
+          })
+          return { id: data.header.id, mode: options.mode, data }
+        },
       },
       sessionData: parts.ctx.sessionData,
       workspaceRegistry: parts.ctx.workspaceRegistry,
@@ -444,6 +495,10 @@ test('the move checkpoints the clone so its title reaches the list', async () =>
     assert.equal(wrote.length, 1, 'the clone checkpoint was written')
     assert.equal(wrote[0].id, result.sessionId)
     assert.equal(wrote[0].mode, 'create')
+    assert.equal(result.events, 2, 'the receipt counts the source events')
+    const stored = parts.persistence.sessions.get(result.sessionId)
+    assert.equal(stored.events.at(-1).type, 'session/end-seed', 'the store marker is validated and kept')
+    assert.equal(stored.events.length, 3)
   } finally {
     await parts.cleanup()
   }
@@ -963,6 +1018,62 @@ test('a copied log keeps job ownership and child identities, and re-points only 
   } finally {
     await parts.cleanup()
   }
+})
+
+test('the move re-points the effective environment/change to the target workspace', async () => {
+  const events = [
+    event(0),
+    { type: 'environment/change', seq: 1, time: 1_700_000_000_001, data: { id: 'env-source-old' } },
+    event(2),
+    { type: 'environment/change', seq: 3, time: 1_700_000_000_003, data: { id: 'env-source' } },
+  ]
+  const parts = await harness({ live: { events } })
+  try {
+    const result = await performMove(parts.ctx, {}, {
+      sessionId: 'session-live',
+      workspaceId: parts.targetWorkspace.id,
+    })
+    const copied = parts.persistence.sessions.get(result.sessionId).events
+    assert.equal(copied[1].data.id, 'env-source-old', 'earlier records stay as history')
+    assert.equal(copied[3].data.id, parts.targetWorkspace.defaultEnvironmentId, 'the record in force follows the target')
+    assert.equal(events[3].data.id, 'env-source', 'the source events are not mutated')
+  } finally {
+    await parts.cleanup()
+  }
+})
+
+test('a session already accounted by the target workspace is refused even with a different cwd', async () => {
+  const parts = await harness({ live: { events: [event(0)] } })
+  try {
+    parts.sourceWorkspace.sessionIds = parts.sourceWorkspace.sessionIds.filter((id) => id !== 'session-live')
+    parts.targetWorkspace.sessionIds.push('session-live')
+
+    await assert.rejects(
+      performMove(parts.ctx, {}, { sessionId: 'session-live', workspaceId: parts.targetWorkspace.id }),
+      (error) => error instanceof MoveError && error.code === 'same-workspace',
+    )
+    assert.equal(parts.persistence.sessions.size, 0, 'nothing was written')
+  } finally {
+    await parts.cleanup()
+  }
+})
+
+test('rehomeEnvironment rewrites only the record in force and copies that event', () => {
+  const earlier = { type: 'environment/change', seq: 0, time: 1, data: { id: 'env-a' } }
+  const other = { type: 'user/message', seq: 1, time: 2, data: {} }
+  const last = { type: 'environment/change', seq: 2, time: 3, data: { id: 'env-a' } }
+  const events = [earlier, other, last]
+
+  const result = rehomeEnvironment(events, 'env-b')
+  assert.equal(result[0], earlier, 'an earlier record is reused')
+  assert.equal(result[1], other, 'unrelated events are reused')
+  assert.equal(result[2].data.id, 'env-b')
+  assert.equal(last.data.id, 'env-a', 'the source event is not mutated')
+  assert.equal(rehomeEnvironment(events, 'env-a'), events, 'a record already in force needs no copy')
+  assert.equal(rehomeEnvironment(events), events, 'no target environment leaves the events alone')
+
+  const withoutEnvironment = [other]
+  assert.equal(rehomeEnvironment(withoutEnvironment, 'env-b'), withoutEnvironment)
 })
 
 test('the host version served by /info matches package.json', () => {

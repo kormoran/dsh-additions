@@ -1,5 +1,70 @@
 # Changelog
 
+## 0.12.0 — 2026-12-27
+
+Compatibilità con **DSH 0.4.0** (verificata su **0.4.0-rc.1**): le guide di
+upgrade fino a quel tag sono state lette e applicate.
+
+- **Workspace a più directory (DSH 0.4.0).** Un Workspace non ha più `path` né
+  `status()`: possiede un *environment* (`defaultEnvironmentId`) con un elenco
+  ordinato di directory. Lo spostamento prende la directory di partenza delle
+  nuove Session da `ctx.workspaceRegistry.environments.mainDirectory(...)`; il
+  campo `workspacePath` della risposta è quella directory principale.
+- **L'appartenenza dipende dall'id, non dal `cwd`.** Il rifiuto `same-workspace`
+  ora scatta quando il Workspace di destinazione ha già la Session tra i suoi
+  `sessionIds`; una chat non raggruppata con `cwd` nella cartella di un Workspace
+  può quindi essere spostata dentro quel Workspace. Due Workspace possono ora
+  partire dalla stessa cartella: il client continua a usare `workspaceId`.
+- **`environment/change` viene riancorato alla destinazione.** In 0.4.0 una
+  Session segue un environment salvato tramite l'evento `environment/change`
+  (l'ultimo record in vigore decide le altre directory e i permessi di lavoro);
+  DSH non lo sostituisce mai da solo, e una copia che lo ereditasse resterebbe
+  legata alle directory del Workspace di origine. La copia riscrive l'`id` del
+  solo record in vigore con il `defaultEnvironmentId` del Workspace di
+  destinazione (i record precedenti restano storia; gli eventi sorgente non
+  vengono mutati). Se il log non nomina alcun environment, DSH registra quello
+  del Workspace di destinazione al primo turno successivo, come già previsto.
+- **Marcatore di confine del seed (rc.1).** Costruendo una Session da un seed
+  non vuoto, DSH 0.4.0-rc.1 aggiunge un evento `session/end-seed {}` al log;
+  `ctx.sessions.prepare(data, { mode: 'create' })` lo appende prima del flush.
+  La copia ora cattura il log dopo `prepare` e `flush` e la validazione
+  confronta il log effettivamente scritto, marcatore compreso. Senza questa
+  correzione lo spostamento falliva su rc.1 con `clone-invalid` (`count`).
+- **Statistiche Workspace.** Il resolver legge la directory principale
+  dall'environment del Workspace. La scansione resta sulla directory principale:
+  le eventuali altre directory di un environment multi-cartella non vengono
+  sommate (limite noto).
+- Il **client non richiede modifiche**: verificati sui pacchetti 0.4.0-rc.1 i
+  contratti degli slot usati (`shell.overlay`, `plugins.row.config`,
+  `sidebar.workspaces.session.menu.item`, `sidebar.right.pane.tab[.title]`),
+  le prop standard (`useSessionStatus`, `useSessions`, `useWorkspaces`), la forma
+  di `SessionListState` e di `WorkspaceSnapshot.items`/`WorkspaceView.path`, e
+  l'API di `ConfigForm` (`get`, `whileServed`, `mutate`). Il namespace
+  `ctx.remote.directoryPicker.pick` esiste ancora.
+- `engines.dsh`: `^0.3.0-rc.1` → `^0.4.0-rc.1`; `engines.node` invariato
+  (`^24.22.3 || >=26.13.1`, richiesto anche da DSH 0.4.0-rc.1).
+- Verifiche: test locali 106 passati, 1 skippato (107 totali); sonda dello store
+  reale eseguita contro i pacchetti 0.4.0-rc.1 (store e backend JSONL reali,
+  `workspaceRegistry` finto conforme): 134 log reali con marker copiati, clone
+  con un evento sintetico `environment/change` accettato e riancorato a
+  `env-target`, spostamento a freddo e a caldo completati. Prova end-to-end su
+  un server DSH 0.4.0-rc.1 isolato con il tarball 0.12.0 installato nel profilo
+  temporaneo: `GET /api/additions.info` → 200 `version: 0.12.0`; `preflight`
+  → 200 `movable:true`; `move` → 200 `validated:true`, `archived:true`;
+  il clone ha il `cwd` della destinazione, l'ultimo `environment/change` uguale
+  al `defaultEnvironmentId` del Workspace di destinazione, e il checkpoint del
+  titolo in `session_projcache`. Non verificati dal browser i giri della GUI
+  0.4 (slot, card Suoni, dialog): i contratti sono stati controllati sui bundle
+  rc.1.
+- Guide applicate: workspace-environment, workspace-identity-by-id,
+  workspace-client-environments, cordis-associate-colon, cordis-event-options,
+  auxiliary-models (solo verifica delle API `sessionTitle`), e le guide di
+  contesto su fork/persistenza/eliminazione (nessuna chiamata impattata).
+  Tra alpha.1 e rc.1 sono state controllate anche le guide di alpha.2/alpha.3
+  (`workspace-session-stop-session-ids`, `explicit-hostid-workspace-files`,
+  `cordis-std-timer`, `client-commands`, `input-trigger`, `session-search-*`,
+  `llm-type-map-declarations` e altre): nessuna superficie usata dal plugin.
+
 ## 0.11.2 — 2026-12-13
 
 - **La chat spostata conserva il titolo.** In 0.3.0 la lista delle Session non

@@ -1,6 +1,6 @@
 # PROJECT_STATE — dsh-additions
 
-Memoria permanente del progetto. Aggiornato: **2026-12-12**, versione **0.11.0**.
+Memoria permanente del progetto. Aggiornato: **2026-12-27**, versione **0.12.0**.
 Pacchetto e repository GitHub si chiamano entrambi `dsh-additions` (il repository
 è stato rinominato il 26/11; la cartella locale resta `I:\src\dsh-chatshifter`).
 Il backlog per la 1.0.0 è in [TODO.md](TODO.md).
@@ -15,7 +15,93 @@ file, righe di codice e di documentazione) alimentano il pannello destro
 «Workspace», e i **segnali sonori** di fine turno e richiesta di autorizzazione
 hanno una **pagina di configurazione** nel plugin.
 
-## Stato: 0.11.2 — compatibile con DSH 0.3.0
+## Stato: 0.12.0 — compatibile con DSH 0.4.0-rc.1 (pronta per il rilascio)
+
+Il 27/12/2026 DSH è stato aggiornato dal sistema a **0.4.0-rc.1** (uscito
+dall'alpha; `cordis_inspect` Runtime.getVersion e `dsh --version` confermano
+0.4.0-rc.1, non la 0.4.0 liscia). La 0.12.0 preparata nel working tree è stata
+finalizzata: `engines.dsh` = `^0.4.0-rc.1` (prima `^0.4.0-alpha.1`), versione
+0.12.0, data 2026-12-27. All'avvio con rc.1 DSH saltava il vecchio pacchetto
+del profilo: `skipping profile bundle "dsh-additions"` per
+`dsh-additions@0.11.2` (`engines.dsh ^0.3.0-rc.1`). Il profilo `web` reale è
+stato aggiornato con il tarball 0.12.0; il processo già in esecuzione ha
+bisogno di un riavvio per caricarlo.
+
+Cosa cambia in DSH 0.4 che tocca il plugin:
+
+- **Workspace**: niente più `path` né `status()`; il Workspace possiede un
+  environment con un elenco ordinato di directory. `move.js` prende la directory
+  da `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)`;
+  `workspace-stats.js` fa lo stesso. L'appartenenza è per `sessionIds`:
+  `same-workspace` scatta se il Workspace di destinazione ha già la Session, non
+  più se il `cwd` coincide; più Workspace possono condividere la directory
+  principale. `attachSession` accetta qualsiasi Session esistente non già
+  posseduta da un altro Workspace. La UI del Workspace resta compatibile: il
+  wire `WorkspaceView.path` esiste ancora e vale la directory principale.
+- **`environment/change`** (nuovo evento di 0.4.0): l'ultimo record in vigore
+  lega la Session a un environment (directory extra, permessi di scrittura,
+  contesto del modello) e DSH non lo sostituisce da solo. La copia deve
+  riancorare il proprio futuro al Workspace di destinazione: `rehomeEnvironment`
+  riscrive l'`id` del solo ultimo `environment/change` con
+  `target.defaultEnvironmentId` (senza mutare la sorgente; i record precedenti
+  restano storia). Se il log non ha quel record, DSH lo scrive al primo turno
+  dopo lo spostamento, perché il clone è già accontato dal Workspace di
+  destinazione.
+- **Marcatore di seed in rc.1**: `ctx.sessions.prepare(data, { mode: 'create' })`
+  (via `Session.fromData`) aggiunge `session/end-seed {}` a un seed non vuoto
+  non «seeded» (e il marcatore `{inherited:true}` per i fork). La 0.12.0 lo
+  cattura dopo `prepare`+`flush` e la validazione usa il log effettivamente
+  scritto, marcatore compreso. Senza la correzione lo spostamento falliva su
+  0.4.0-rc.1 con `clone-invalid (count)`; ora c'è un test di regressione.
+- **Guide non impattanti**: cordis-associate-colon (nessuna chiave associata con
+  punto: usiamo `ctx.get('sessionPersistence'/'sessionProjectionCache')` e
+  proprietà come `ctx.remote.directoryPicker`, che restano valide);
+  cordis-event-options (non chiamiamo `ctx.on`/`ctx.once`);
+  auxiliary-models (usiamo solo `sessionTitle.get/rename`, invariati);
+  session-persistence-deletion-members (usiamo solo `stat`, non implementiamo il
+  backend); session-history-events (non usiamo `session/page`);
+  session-directory-readers (non importiamo `/client/directories`);
+  session-fork-* (non chiamiamo `session.fork` né `SessionPersistence.create`);
+  workspace-session-stop-session-ids (non ascoltiamo l'evento: l'archiviazione
+  con `stopActivity: true` continua a funzionare); explicit-hostid-workspace-files,
+  cordis-std-timer, client-commands, input-trigger, session-search-*,
+  llm-type-map-declarations e le altre guide di alpha.2/alpha.3: superfici non
+  usate dal plugin.
+
+Verifica fatta il 27/12 su DSH 0.4.0-rc.1:
+
+- Test locali: 106 passati, 1 skippato (107 totali), incluso il nuovo test che
+  simula `prepare` con il marcatore `session/end-seed`.
+- `scripts/probe-move.mjs` contro i pacchetti 0.4.0-rc.1 installati: store e
+  backend JSONL reali su `~/.dsh/sessions` in sola lettura, clone in root
+  temporaneo; 134 log con marker, evento sintetico `environment/change`
+  accettato e riancorato a `env-target`, `performMove` a freddo e a caldo
+  riusciti (registry finto conforme).
+- Prova end-to-end su un server DSH 0.4.0-rc.1 **isolato** (DSH_HOME temporaneo
+  in `.release-check`, tarball 0.12.0 installato nel profilo temporaneo, porta
+  3199): sessione seminata con 3 eventi, `environment/change` (env vecchio) e
+  `session/title` utente; `GET /api/additions.info` → 200 `version: 0.12.0`;
+  `GET /api/additions.preflight` → 200 `movable:true`; `POST
+  /api/additions.move` → 200 `validated:true`, `archived:true`; il clone ha 6
+  eventi (5 di storia + `session/end-seed {}`), `cwd` = directory principale
+  della destinazione, ultimo `environment/change` = `defaultEnvironmentId` del
+  Workspace di destinazione (`a3a800b6…`), e il file
+  `session_projcache/sessions/<clone>.json` contiene `title: "E2E release
+  check"`. `preflight` sul clone → `movable:true`. L'archivio segna la sorgente
+  archiviata; il Workspace di destinazione ha il clone in `sessionIds`.
+- Client non modificato: verificati sui bundle e tipi 0.4.0-rc.1 gli slot
+  (`shell.overlay`, `plugins.row.config`, `sidebar.workspaces.session.menu.item`,
+  `sidebar.right.pane.tab[.title]`), le prop standard (`useSessionStatus`,
+  `useSessions`, `useWorkspaces`), `WorkspaceSnapshot.items`/`WorkspaceView.path`,
+  `SessionStatusSnapshot` (`ReadonlyMap`) e `ConfigForm`; namespace
+  `ctx.remote.directoryPicker.pick` presente. Non verificati dal browser i giri
+  della GUI 0.4 (dialog, card Suoni, pannello Workspace): il lato client è
+  invariato rispetto alla 0.11.2 provata in GUI su 0.3 e i contratti rc.1 sono
+  confermati staticamente.
+
+Limite noto: le statistiche Workspace continuano a misurare la sola directory
+principale, non tutte le directory di un environment multi-cartella.
+## Stato storico: 0.11.2 — compatibile con DSH 0.3.0
 
 La 0.11.2 recupera il **titolo** della chat spostata: la lista in 0.3.0 serve il
 titolo dalla cache delle proiezioni, non dal log, e il clone (mai vivo) non aveva
